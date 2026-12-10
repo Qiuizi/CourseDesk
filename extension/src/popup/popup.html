@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CourseDesk</title>
+    <link rel="stylesheet" href="../shared/components.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- 顶栏：品牌 + 灵动岛 + 设置 -->
+      <header class="top">
+        <span class="brand">
+          <span class="brand__mark" aria-hidden></span>
+          <span class="brand__name">CourseDesk</span>
+        </span>
+        <span class="island--host" id="islandHost">
+          <button class="island" id="islandIdle" type="button">
+            <span class="island__beacon" aria-hidden></span>
+            <span id="idleText">监控中</span>
+          </button>
+        </span>
+        <button class="iconbtn" id="openOptions" type="button" title="设置" aria-label="设置">⚙</button>
+      </header>
+
+      <!-- 今天 -->
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">今天</h2>
+          <span class="card__hint" id="todayDate"></span>
+        </div>
+        <div id="todayRows"></div>
+      </section>
+
+      <!-- 待签到 / 作业 -->
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">待办</h2>
+          <button class="minibtn" id="refresh" type="button">刷新</button>
+        </div>
+        <div id="todoRows"></div>
+      </section>
+
+      <footer class="foot">
+        <span class="mono" id="statusLine">数据只存在本地</span>
+        <a class="mono" href="https://github.com/Qiuizi/CourseDesk" target="_blank" rel="noopener">GitHub</a>
+      </footer>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

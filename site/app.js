@@ -6,33 +6,28 @@
   const SHOTS = {
     today: {
       title: 'CourseDesk — 今天',
-      flag: '普通',
+      flag: '桌面版',
       caption: '一屏看完：在课、待签到、作业、时间线与快捷操作。相邻的同类事件会折叠成 ×N。',
     },
     yuketang: {
       title: 'CourseDesk — 雨课堂',
-      flag: '普通',
+      flag: '桌面版',
       caption: '题目可以直接点选：单选/投票/判断点选项，多选可多选，填空按空输入；主观题只出解析、不提交。',
     },
     chaoxing: {
       title: 'CourseDesk — 学习通',
-      flag: '普通',
+      flag: '桌面版',
       caption: '进行中的签到、签到记录、作业与自动签到开关；二维码和拍照只提醒，不尝试识别。',
     },
     log: {
       title: 'CourseDesk — 记录',
-      flag: '普通',
+      flag: '桌面版',
       caption: '两个平台一条时间线，按平台与级别筛选；轮询失败之类的重复事件会被折叠。',
     },
     settings: {
       title: 'CourseDesk — 设置',
-      flag: '普通',
+      flag: '桌面版',
       caption: '接口变更提醒放在最上面：每个探测项的字段数、基线与「立即检测」。',
-    },
-    dev: {
-      title: 'CourseDesk — 总览',
-      flag: '开发者',
-      caption: '开发者模式：协议结构指纹、基线差异、未识别 WS 消息与主进程日志。',
     },
   };
 

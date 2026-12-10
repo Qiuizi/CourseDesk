@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/images/overview.jpg" alt="CourseDesk 普通模式「今天」页" width="860" />
+<img src="docs/images/overview.jpg" alt="CourseDesk 「今天」页" width="860" />
 
 <h1>CourseDesk</h1>
 
-<p><b>雨课堂 × 学习通 · 双平台桌面课程工作台</b><br />
-一个窗口看在课、随堂题、签到与作业；接口改版会告诉你，而不是悄悄失败。</p>
+<p><b>雨课堂 × 学习通 · 双平台课程工作台</b><br />
+桌面应用 + 浏览器插件两种形态，一个窗口看在课、签到、作业；接口改版会告诉你，而不是悄悄失败。</p>
 
 <p>
   <a href="https://github.com/Qiuizi/CourseDesk/releases"><img alt="release" src="https://img.shields.io/github/v/release/Qiuizi/CourseDesk?style=flat-square&color=0b6e4f" /></a>
@@ -32,9 +32,9 @@
 **CourseDesk** 把超星学习通和雨课堂收进一个 Windows 窗口：课程、在课、签到、随堂题、作业各自一屏，
 两个平台的轮询各自独立。登录态和配置只留在本机；协议实现参考 GitHub 上的公开项目（见 [docs/协议依据.md](docs/协议依据.md)）。
 
-- **普通模式**：浅色、少术语，能点的按钮。日常用这个。
-- **开发者模式**：结构指纹、基线差异、主进程日志。排查用这个。
-- 两套界面读同一份快照、发同一批 IPC，切换不打断正在跑的轮询。
+- 浅色、少术语，按钮能点就点——打开就能用。
+- 状态收在顶栏的灵动岛胶囊里，签到 / 开课一有动静就展开提醒；桌面通知之外，还能推到手机。
+- 只读轮询 + 接口结构指纹：平台改版会变成一条看得懂的告警，而不是悄悄失败。
 
 > 个人本地测试用途：只操作自己的账号、只在自己的机器上跑、不对外提供服务。
 
@@ -70,8 +70,6 @@ CourseDesk 只做三件事：
 
 ## 界面
 
-### 普通模式
-
 | 今天 | 雨课堂 |
 |---|---|
 | ![今天](docs/images/overview.jpg) | ![雨课堂](docs/images/yuketang.jpg) |
@@ -80,20 +78,23 @@ CourseDesk 只做三件事：
 |---|---|
 | ![学习通](docs/images/chaoxing.jpg) | ![记录](docs/images/log.jpg) |
 
-课堂题目在普通模式里是**可点的**：单选 / 投票 / 判断点选项，多选可多选，填空按空输入；
+课堂题目是**可点的**：单选 / 投票 / 判断点选项，多选可多选，填空按空输入；
 AI 建议用虚线高亮并带 `AI` 标；主观题只出解析，永远不自动提交。提交前会显示"将提交 A、C"这类预览。
 
-设置页把**接口变更提醒**放在最上面 —— 每个探测项的字段数、基线、差异都能就地接受：
+设置页把**接口变更提醒**放在最上面 —— 每个探测项的字段数、基线、差异都能就地接受，手机推送（企业微信）也在这一页配置：
 
 ![设置](docs/images/settings.jpg)
 
-### 开发者模式
+### 浏览器插件版（v1.2 新增）
 
-总览、雨课堂、学习通、事件流、协议、设置六页，带接口结构指纹、基线差异明细、未识别 WS op 与主进程日志。
+同一产品的另一种形态：一个 Chrome / Edge 扩展，**零配置、零密钥**，只读你已登录页面上的卡片，
+不碰 cookie、不发外部请求，数据只存本机。与桌面版共用一套设计 token，视觉无缝。
 
-| 总览 | 协议检测 |
+| 弹窗（灵动岛胶囊 + 今天 + 待办） | 设置 |
 |---|---|
-| ![开发者模式 · 总览](docs/images/dev-overview.jpg) | ![协议检测](docs/images/dev-drift.jpg) |
+| ![插件弹窗](docs/images/ext-popup.png) | ![插件设置](docs/images/ext-options.png) |
+
+插件版源码在 [`extension/`](extension/)，加载方式见 [extension/README.md](extension/README.md)。
 
 ## 功能
 
@@ -109,12 +110,11 @@ AI 建议用虚线高亮并带 `AI` 标；主观题只出解析，永远不自�
 | 签到类型 | — | 普通 / 位置 / 手势 / 签到码自动；二维码、拍照转人工 |
 | 作业 | `mooc-api` exercise list（依赖 leafId） | `work/task-list` HTML 解析 |
 | 视频进度 | `video-log/heartbeat/` 按真实播放器节奏分批上报：断点续跑、倍速、暂停/跳过、队列落盘（默认关） | — |
-| 系统通知 | 开课、新签到、提交失败（60s 去重）；后台/托盘状态照常弹 Windows Toast | 同左 |
+| 系统通知 | 开课、新签到、提交失败（60s 去重）；后台/托盘状态照常弹 Windows Toast；可另推企业微信到手机 | 同左 |
 | 后台常驻 | 关闭窗口收到托盘，轮询与提醒继续；可开机自启 | 同左 |
 | 自动更新 | GitHub Releases + electron-updater，启动 12s 后检查、之后每 4 小时；安装版一键重启安装 | 同左 |
 | 事件流 / 记录 | 两个平台统一时间线 + 主进程日志 | 同左 |
 | 接口变更检测 | 只读端点结构指纹 + 基线 diff + 未识别 WS op | 同左 |
-| 界面 | 普通 / 开发者双模式，随时切换 | 同左 |
 
 ## 下载与安装
 
@@ -122,9 +122,11 @@ AI 建议用虚线高亮并带 `AI` 标；主观题只出解析，永远不自�
 
 | 文件 | 体积 | 说明 |
 |---|---|---|
-| `CourseDesk-0.2.0-portable.exe` | 105 MB | 便携版，双击即用，不写注册表；拷走 exe 就能换机器 |
-| `CourseDesk-0.2.0-setup.exe` | 116 MB | NSIS 安装包，可自选目录，建桌面 / 开始菜单快捷方式 |
+| `CourseDesk-1.2.0-setup.exe` | 116 MB | **推荐**。一键安装包，装到用户目录、自动建桌面 / 开始菜单快捷方式，支持自动更新 |
+| `CourseDesk-1.2.0-portable.exe` | 105 MB | 便携版，双击即用，不写注册表；拷走 exe 就能换机器 |
 | `win-unpacked/`（可选） | 约 315 MB | 免安装目录，直接跑 `CourseDesk.exe` |
+
+浏览器插件版不走安装包：下载 `extension/` 目录，在 `chrome://extensions` 开发者模式下「加载已解压的扩展程序」即可。
 
 未配置代码签名证书，首次运行 SmartScreen 会提示"更多信息 → 仍要运行"。
 
@@ -145,10 +147,12 @@ npm test          # 单元测试（36 项：协议纯函数 + 刷课状态机 + 
 打包：
 
 ```bash
-npm run pack       # 单文件便携版 → release/CourseDesk-0.2.0-portable.exe
-npm run pack:nsis  # 安装包     → release/CourseDesk-0.2.0-setup.exe
+npm run pack       # 单文件便携版 → release/CourseDesk-1.2.0-portable.exe
+npm run pack:nsis  # 安装包     → release/CourseDesk-1.2.0-setup.exe（需在 Windows 或装了 wine 的机器上打）
 npm run pack:dir   # 免安装目录 → release/win-unpacked/
 ```
+
+> `pack:nsis` 会调用 `elevate.exe` 生成卸载器，Linux / WSL 下需要 `wine`；纯 Linux CI 上只打 `portable` 即可，安装包在 Windows 上打（或 `sudo apt install wine` 后本地打）。
 
 首次安装如果 Electron 二进制下载慢：
 
@@ -231,7 +235,7 @@ unlockproblem(problemId, limit, pres)
 人工确认 → 「接受」把当前指纹写成新基线（单条或全部）
 ```
 
-同一套告警还统计课堂 WS 里没见过的 `op`。开发者模式「协议」页看明细，普通模式在「设置 → 接口变更提醒」看人话版本。
+同一套告警还统计课堂 WS 里没见过的 `op`。明细在「设置 → 接口变更提醒」里看。
 
 ### 6. 视频进度心跳（刷课队列）
 
@@ -242,17 +246,17 @@ unlockproblem(problemId, limit, pres)
 - 一条视频一整轮共用一个 `pg`，续跑时从断点位置开播，不会把 `cp` 打回 0；
 - 游标与队列落盘到 `state.json`：重启后恢复成「已暂停」，点继续即从断点续跑；
 - 单批上限 40 条、批次间隔 3–120s（默认 10s，±15% 抖动）；连续 3 次失败自动暂停并通知；
-- 倍速 1× / 1.5× / 2× / 4×，可在普通模式刷课卡片或设置里改；
+- 倍速 1× / 1.5× / 2× / 4×，可在刷课卡片或设置里改；
 - 课件事件（WS `presentation`）出现且打开「课件出现时自动开刷」时，自动把视频加入队列。
 
 开关：`设置 → 雨课堂 → 允许上报视频进度`（默认关）。之后在「刷课」卡片填 presentationId（可一次贴多个，逗号/换行分隔；留空 = 当前课堂正在放的课件）
-→ 开始；支持暂停 / 继续 / 跳过 / 停止。开发者模式同样在「刷课队列」面板操作。
+→ 开始；支持暂停 / 继续 / 跳过 / 停止。在「刷课队列」面板操作。
 
 ## 架构
 
 ```
 ┌───────────────────────── 渲染进程（React 19 + Vite） ─────────────────────────┐
-│  普通模式 5 页（simple/）      开发者模式 6 页（components/ + dev/）           │
+│  5 页（simple/）                                                              │
 │  只通过 preload 暴露的 window.coursedesk 调主进程，没有 node 权限               │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │ IPC（contextBridge）
@@ -272,7 +276,6 @@ unlockproblem(problemId, limit, pres)
 ```
 
 两条"登录"路径共用同一个 cookie 分区，所以「扫码登录 → 协议层立刻可用」不需要额外传参。
-界面模式只是 `settings.ui.mode` 的一个字段，切换不重建 Engine。
 
 主进程里几个"不该塞进 Engine"的东西已经单独成文件：`farm.ts`（刷课队列状态机，计时器/心跳/断点续跑）、
 `state.ts`（state.json 缓存校验，坏值不进运行态）、`videofarm.ts`（心跳事件的纯计算）。三者都不 import electron，可直接单测。
@@ -282,11 +285,11 @@ unlockproblem(problemId, limit, pres)
 渲染层有两条自检通道，都不碰真实账号：
 
 ```bash
-# 1) 一次性截图：预写 state.json 的 ui.mode，启动 → 截图 → 退出
-node scripts/shoot2.mjs simple:today simple:settings dev:overview dev:drift
+# 1) 一次性截图：启动 → 截图 → 退出
+node scripts/shoot2.mjs today settings
 
 # 2) CDP 探针：真实窗口里执行表达式，顺带抓 console / 截图
-node scripts/probe.mjs --mode simple --tab yuketang --demo --shot shots/x.png \
+node scripts/probe.mjs --tab yuketang --demo --shot shots/x.png \
   --expr "return { problems: document.querySelectorAll('.s-problem').length }"
 ```
 
@@ -351,7 +354,7 @@ node_modules/electron/dist/electron.exe scripts/preview.cjs -- \
 |---|---|---|
 | cookie / 登录态 | `%APPDATA%/CourseDesk/Partitions/coursedesk` | Electron 管理，退出账号即清 |
 | 设置 / 事件 / 缓存 | `%APPDATA%/CourseDesk/state.json` | 原子写，250ms 防抖 |
-| AI Key | 同上 `secrets.aiKey` | `safeStorage`（Windows DPAPI）加密，不回传渲染进程 |
+| AI Key / 企业微信 Webhook | 同上 `secrets.aiKey`、`secrets.wecomWebhook` | `safeStorage`（Windows DPAPI）加密，不回传渲染进程 |
 | 雨课堂 bearer | 同上 `cache.ytBearer` | 与 AI Key 同一套加密；旧版本留下的明文会在下次保存时自动升级 |
 | 断点 / 队列 | 同上 `cache.ytVideoProgress`、`cache.ytVideoQueue` | 只存视频位置与进度，最多 2000 条断点、60 天后过期 |
 | 日志 | `%APPDATA%/CourseDesk/logs/coursedesk-YYYYMMDD.jsonl` | 环形 600 条 + 按天文件；超过 14 天自动删除 |
@@ -364,7 +367,7 @@ node_modules/electron/dist/electron.exe scripts/preview.cjs -- \
 2. **`presentation/active`、`problem/detail`** 字段各校有差异，代码做了多字段兜底；仍失败时题干显示"未取到"，但 WS 事件不会丢。
 3. **学习通 `activelist`** 随版本变化，解析走宽松匹配 + 原始响应入日志，解析不到会在事件流告警而不是静默。
 4. **二维码 / 拍照 / 人脸签到**不做自动，只提醒。
-5. **判断题选项**部分部署不下发，普通模式补 `A 正确 / B 错误` 兜底；学校用别的编码时以题干为准。
+5. **判断题选项**部分部署不下发，界面上补 `A 正确 / B 错误` 兜底；学校用别的编码时以题干为准。
 6. **视频心跳**是"上报已有进度"，不是解码视频；默认关闭。队列状态机在 `src/main/core/farm.ts`，可以暂停、续跑、跳过，断点落盘。
 7. **`answerPolicy=auto`** 会直接提交客观题，没有撤回通道；不确定时用 `confirm`。
 8. 平台改版会打破协议。所有失败进事件流，`未知 WS op` 会计数。
@@ -418,8 +421,9 @@ cookie 在 `%APPDATA%/CourseDesk/Partitions/coursedesk`；设置、事件、缓�
 
 <sub>CourseDesk is a Windows desktop workbench for two Chinese course platforms — **Rain Classroom (雨课堂)** and
 **XueXiTong / Chaoxing (学习通)**. It puts live classes, in-class quizzes, sign-in activities and homework into one
-window, with two UI modes: a plain light mode for daily use and a developer console that fingerprints each read-only
-endpoint and warns you when a platform changes shape.
+window, with a clean light UI for daily use plus a read-only drift detector that fingerprints each endpoint and warns you
+when a platform changes shape. Notifications land in a Dynamic-Island-style capsule in the
+header — and, optionally, on your phone via a WeCom group bot.
 
 Everything runs locally: cookies live in an Electron persist partition, settings and an optional AI key stay in
 `%APPDATA%\CourseDesk`, and no server sits in between. Quizzes can be answered by hand or with an OpenAI-compatible

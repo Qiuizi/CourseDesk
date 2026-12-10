@@ -1,6 +1,6 @@
 {
   "name": "coursedesk",
-  "version": "0.2.0",
+  "version": "1.2.0",
   "private": true,
   "description": "CourseDesk — 雨课堂 × 学习通 双平台本地课程工作台（自用测试）",
   "main": "./out/main/index.js",
@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "node --test \"tests/**/*.test.mjs\"",
     "shot": "node scripts/shoot.mjs",
+    "bench": "node scripts/bench-model.mjs",
     "probe": "node scripts/probe.mjs",
     "icons": "node scripts/make-icons.mjs",
     "pack": "electron-vite build && electron-builder --win portable",
@@ -58,6 +59,12 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
@@ -70,8 +77,7 @@
       "artifactName": "CourseDesk-${version}-portable.exe"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

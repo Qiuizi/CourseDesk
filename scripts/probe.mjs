@@ -1,19 +1,18 @@
 /**
  * CDP 探针：跑一次真实 Electron 窗口，执行表达式并抓 console / 截图。
  *
- *   node scripts/probe.mjs --mode simple --tab today --expr "document.title"
- *   node scripts/probe.mjs --mode simple --tab log --shot shots/probe.png --width 1280 --height 860
+ *   node scripts/probe.mjs --tab today --expr "document.title"
+ *   node scripts/probe.mjs --tab log --shot shots/probe.png --width 1280 --height 860
  *
  * 用途：验证样式真的生效（比如 CSS 注释写坏会导致整段规则被吞）、
  * 确认渲染进程没有 console error、量出具体元素尺寸。
  */
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 const root = process.cwd();
 const exe = join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
-const statePath = join(process.env.APPDATA ?? '', 'CourseDesk', 'state.json');
 
 const argv = process.argv.slice(2);
 const arg = (name, fallback = '') => {
@@ -21,7 +20,6 @@ const arg = (name, fallback = '') => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const mode = arg('mode', 'simple');
 const tab = arg('tab', 'today');
 const expr = arg('expr', '({ url: location.href, title: document.title })');
 const shot = arg('shot', '');
@@ -33,17 +31,6 @@ const demo = arg('demo', '') === '1' || argv.includes('--demo');
 
 await mkdir(dirname(resolve(shot || 'shots/x.png')), { recursive: true });
 
-let state = { version: 1, settings: {}, secrets: {}, events: [], cache: {} };
-try {
-  state = JSON.parse(await readFile(statePath, 'utf8'));
-} catch {
-  /* 首次运行没有 state.json，用最小骨架 */
-}
-state.settings = state.settings ?? {};
-state.settings.ui = { ...(state.settings.ui ?? {}), mode };
-await mkdir(dirname(statePath), { recursive: true });
-await writeFile(statePath, JSON.stringify(state, null, 2), 'utf8');
-
 const customExe = arg('exe', '');
 const child = spawn(customExe || exe, customExe ? [`--remote-debugging-port=${port}`] : ['.', `--remote-debugging-port=${port}`], {
   cwd: root,
@@ -52,7 +39,6 @@ const child = spawn(customExe || exe, customExe ? [`--remote-debugging-port=${po
     COURSEDESK_TAB: tab,
     COURSEDESK_WINDOW: `${width}x${height}`,
     COURSEDESK_ISOLATED: '1',
-    COURSEDESK_MODE: mode,
     ...(demo ? { COURSEDESK_DEMO: '1' } : {}),
   },
   stdio: ['ignore', 'pipe', 'pipe'],

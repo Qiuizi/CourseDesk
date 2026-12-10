@@ -79,12 +79,13 @@ export async function request(url: string, opts: HttpOptions = {}): Promise<Http
     res.headers.forEach((value, key) => {
       headerMap[key.toLowerCase()] = value;
     });
-    const setCookies =
-      typeof (res.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie === 'function'
-        ? (res.headers as unknown as { getSetCookie: () => string[] }).getSetCookie()
-        : headerMap['set-cookie']
-          ? [headerMap['set-cookie']]
-          : [];
+    // Node 的 Headers 在 22+ 提供 getSetCookie()，类型定义可能滞后，这里做一次性收窄
+    const headerBag = res.headers as Headers & { getSetCookie?: () => string[] };
+    const setCookies = typeof headerBag.getSetCookie === 'function'
+      ? headerBag.getSetCookie()
+      : headerMap['set-cookie']
+        ? [headerMap['set-cookie']]
+        : [];
     let json: unknown = null;
     const trimmed = text.trim();
     if (trimmed && (trimmed.startsWith('{') || trimmed.startsWith('['))) {

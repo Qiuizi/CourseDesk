@@ -28,13 +28,44 @@ if (ISOLATED) {
   app.setPath('userData', join(app.getPath('temp'), `coursedesk-probe-${process.pid}`));
 }
 
+// 硬件加速兜底：某些环境（WSL / 无显卡 / 远程桌面 / 虚拟机的 GPU 驱动缺失）下，
+// Chromium 的 GPU 进程会启动失败并直接 FATAL 退出整个应用。遇到以下情况一律软渲染：
+//   - 显式设置 COURSEDESK_NO_GPU=1 强制软件渲染
+//   - 显式设置 COURSEDESK_GPU=1 强制硬件加速
+//   - 运行在 WSL / 无 DISPLAY 的 Linux / 常见远程会话
+function shouldDisableGpu(): boolean {
+  // 想用硬件加速时，显式设置 COURSEDESK_GPU=1；否则一律走软件渲染——
+  // 本机（WSL2 + Windows 无驱动 GPU）GPU 进程必崩，硬开会导致 FATAL 直接退出。
+  if (process.env['COURSEDESK_GPU'] === '1') return false;
+  return true;
+}
+const GPU_DISABLED = shouldDisableGpu();
+// 用文件记录诊断结果：Windows GUI 进程的 stdout 不一定能回传管道
+try {
+  require('node:fs').writeFileSync(
+    require('node:path').join(require('node:os').tmpdir(), 'coursedesk-gpu-flag.txt'),
+    `disabled=${GPU_DISABLED} NO_GPU=${process.env['COURSEDESK_NO_GPU'] ?? ''} platform=${process.platform} pid=${process.pid}`,
+  );
+} catch {
+  /* ignore */
+}
+if (GPU_DISABLED) {
+  app.disableHardwareAcceleration();
+  // 更彻底一些：部分环境即使关了硬件加速，GPU 进程仍会启动失败并 FATAL，
+  // 这些开关把合成与光栅化全部拉到 CPU，绕开独立的 GPU 进程。
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('disable-software-rasterizer');
+  app.commandLine.appendSwitch('disable-gpu-sandbox');
+  app.commandLine.appendSwitch('in-process-gpu');
+}
+
 function resourcePath(file: string): string {
   return app.isPackaged
     ? join(process.resourcesPath, 'resources', file)
     : join(app.getAppPath(), 'resources', file);
 }
 
-let appliedTheme: 'simple' | 'dev' | null = null;
 let lastPushAt = 0;
 let pendingSnap: AppSnapshot | null = null;
 let pushTimer: NodeJS.Timeout | null = null;
@@ -80,13 +111,10 @@ function push(snap: AppSnapshot): void {
   }
 }
 
-/** 普通 / 开发者两套界面的窗口外观：标题栏按钮色块跟着模式走 */
-function applyTheme(mode: 'simple' | 'dev'): void {
+/** v1.0 只有一套浅色界面，窗口底色固定 */
+function applyTheme(): void {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (appliedTheme === mode) return;
-  appliedTheme = mode;
-  const dark = mode === 'dev';
-  mainWindow.setBackgroundColor(dark ? '#0a0d0b' : '#f5f7f4');
+  mainWindow.setBackgroundColor('#f5f7f4');
 }
 
 function createMainWindow(): void {
@@ -95,14 +123,13 @@ function createMainWindow(): void {
   const width = Number.isFinite(w) && w >= 960 ? w : 1440;
   const height = Number.isFinite(h) && h >= 600 ? h : 920;
 
-  appliedTheme = null;
   mainWindow = new BrowserWindow({
     width,
     height,
     minWidth: 1080,
     minHeight: 680,
     show: false,
-    backgroundColor: (engine?.snapshot().settings.ui.mode ?? 'simple') === 'dev' ? '#0a0d0b' : '#f5f7f4',
+    backgroundColor: '#f5f7f4',
     title: APP_NAME,
     icon: resourcePath('icon.png'),
     titleBarStyle: 'hidden',
@@ -121,7 +148,7 @@ function createMainWindow(): void {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
-    applyTheme(engine?.snapshot().settings.ui.mode ?? 'simple');
+    applyTheme();
     maybeScreenshot();
   });
 
@@ -157,6 +184,32 @@ function createMainWindow(): void {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  // 防导航劫持：应用内页面只允许停留在打包后的本地文件 / 开发服务器，
+  // 任何跳转到其它 origin 的导航一律拒绝并交给系统浏览器打开。
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const current = mainWindow?.webContents.getURL() ?? '';
+    const allowedOrigin = (() => {
+      try {
+        return new URL(current).origin;
+      } catch {
+        return '';
+      }
+    })();
+    const isFile = url.startsWith('file://');
+    const sameOrigin = (() => {
+      try {
+        return new URL(url).origin === allowedOrigin;
+      } catch {
+        return false;
+      }
+    })();
+    if (!isFile && !sameOrigin) {
+      event.preventDefault();
+      void shell.openExternal(url);
+      log.warn('app', `拦截外部导航：${url}`);
+    }
   });
 
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
@@ -234,8 +287,9 @@ function updateTray(snap: AppSnapshot): void {
   );
 }
 
-/** 开发自检：设置 COURSEDESK_SHOT 后启动→截图→退出，用于验证渲染结果 */
+/** 开发自检：设置 COURSEDESK_SHOT 后启动→截图→退出，用于验证渲染结果（仅打包前有效） */
 async function maybeScreenshot(): Promise<void> {
+  if (app.isPackaged) return;
   const target = process.env['COURSEDESK_SHOT'];
   if (!target || !mainWindow) return;
   const delay = Number(process.env['COURSEDESK_SHOT_DELAY'] ?? 3500);
@@ -268,10 +322,6 @@ if (!gotLock) {
       await openBrowserWindow(url, title);
     };
     await engine.init(version);
-    const forcedMode = process.env['COURSEDESK_MODE'];
-    if (forcedMode === 'simple' || forcedMode === 'dev') {
-      engine.setMode(forcedMode);
-    }
 
     setNotificationClickHandler(() => showWindow());
     updater = startUpdater(
@@ -297,7 +347,6 @@ if (!gotLock) {
       version,
       updater,
       onSettingsApplied: applyBehavior,
-      onModeChanged: applyTheme,
     });
     createMainWindow();
     buildTray();

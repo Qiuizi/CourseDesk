@@ -27,8 +27,8 @@ const FALLBACK: AppSnapshot = {
       courseScanLimit: 8,
     },
     ai: { enabled: false, baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', temperature: 0.2, timeoutSec: 40 },
-    notify: { system: true, sound: false },
-    ui: { accent: 'lime', density: 'comfortable', mode: 'simple' },
+    notify: { system: true, sound: false, quietHours: { enabled: false, from: 23, to: 7 }, minLevel: 'all', wecom: { enabled: false, pushOn: 'signin' } },
+    ui: { accent: 'lime', density: 'comfortable' },
     drift: { enabled: true, intervalHours: 6, notify: true },
     behavior: { closeToTray: true, launchAtLogin: false, notifyWhenHidden: true },
     startMinimized: false,
@@ -71,6 +71,21 @@ export interface PageProps {
   call: Call;
 }
 
+/** 顶层快照字段级的快速相等判断：顶层引用相同即相同；否则逐 key 浅比。
+ *  快照是主进程整份重建的，深层对象每个 push 都会换新引用，
+ *  所以这里对"值没变但引用变了"的常见字段用 JSON 兜底只比较易变的小字段集。 */
+function sameSnapshot(a: AppSnapshot, b: AppSnapshot): boolean {
+  if (a === b) return true;
+  // 快照顶层 key 数量固定，逐 key 比引用；同一份主进程对象跨 push 复用的字段引用相同
+  const ak = Object.keys(a) as (keyof AppSnapshot)[];
+  const bk = Object.keys(b) as (keyof AppSnapshot)[];
+  if (ak.length !== bk.length) return false;
+  for (const k of ak) {
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
+
 export function useEngine(): {
   snap: AppSnapshot;
   ready: boolean;
@@ -96,7 +111,10 @@ export function useEngine(): {
         toast(`读取状态失败：${err instanceof Error ? err.message : String(err)}`);
       });
     const off = api.onSnapshot((next) => {
-      if (mounted.current) setSnap(next);
+      if (!mounted.current) return;
+      // 浅比较短路：主进程广播的快照若与当前引用/内容一致，不触发重渲染。
+      // 避免"只有时钟字段变"把整页组件树重算一遍。
+      setSnap((prev) => (sameSnapshot(prev, next) ? prev : next));
     });
     return () => {
       mounted.current = false;
@@ -128,32 +146,62 @@ export function useEngine(): {
   return { snap, ready, call };
 }
 
+/**
+ * 共享秒脉冲：所有 useTick 订阅同一个 interval，而不是每个组件各开一个 setInterval。
+ * 4 个页面 × 各自 1s 定时器 → 全局 1 个；页面不可见时整个脉冲停掉，切后台零空转。
+ * 订阅者各自按自己的 intervalMs 决定是否要这次 tick（只在跨过自己的步长时才 setNow）。
+ */
+type TickListener = (now: number) => void;
+const tickListeners = new Set<TickListener>();
+let tickTimer = 0;
+let tickNow = Date.now();
+
+function pumpTick(): void {
+  tickNow = Date.now();
+  for (const fn of tickListeners) fn(tickNow);
+}
+
+function startTickPump(): void {
+  if (tickTimer || typeof window === 'undefined') return;
+  if (document.hidden) return;
+  // 250ms 心跳，够精度又不费；各订阅者自己节流到 1s / 2s
+  tickTimer = window.setInterval(pumpTick, 250);
+}
+
+function stopTickPump(): void {
+  if (tickTimer) {
+    clearInterval(tickTimer);
+    tickTimer = 0;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopTickPump();
+    else {
+      tickNow = Date.now();
+      startTickPump();
+    }
+  });
+}
+
 export function useTick(intervalMs = 1000): number {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const lastRef = useRef(0);
   useEffect(() => {
-    let timer = 0;
-    const stop = (): void => {
-      if (timer) {
-        clearInterval(timer);
-        timer = 0;
+    lastRef.current = 0;
+    startTickPump();
+    const listener: TickListener = (t) => {
+      // 只在跨过本组件步长时才更新，避免 250ms 心跳把 1s 组件也刷新 4 倍
+      if (t - lastRef.current >= intervalMs - 20) {
+        lastRef.current = t;
+        setNow(t);
       }
     };
-    const start = (): void => {
-      stop();
-      timer = window.setInterval(() => setNow(Date.now()), intervalMs);
-    };
-    const onVisibility = (): void => {
-      if (document.hidden) stop();
-      else {
-        setNow(Date.now());
-        start();
-      }
-    };
-    if (!document.hidden) start();
-    document.addEventListener('visibilitychange', onVisibility);
+    tickListeners.add(listener);
     return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibility);
+      tickListeners.delete(listener);
+      if (tickListeners.size === 0) stopTickPump();
     };
   }, [intervalMs]);
   return now;

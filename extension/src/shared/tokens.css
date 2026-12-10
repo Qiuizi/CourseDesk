@@ -1,0 +1,52 @@
+/* ==========================================================================
+   CourseDesk 插件版 · 与桌面版同一套设计 token
+   桌面版取自 src/renderer/src/simple.css 的 .s-app { --s-* } 变量，
+   这里抽成 :root 供 popup / options 直接复用，保证产品内外视觉一致。
+   ========================================================================== */
+:root {
+  --s-bg: #f5f7f4;
+  --s-panel: #ffffff;
+  --s-panel-2: #fbfcfa;
+  --s-line: #e5e8e2;
+  --s-line-2: #d5dad2;
+  --s-ink: #141a16;
+  --s-ink-2: #3d4a42;
+  --s-dim: #55635b;
+  --s-dim-2: #6f7d75;
+  --s-accent: #0b6e4f;
+  --s-accent-2: #12906a;
+  --s-accent-soft: #e6f3ed;
+  --s-amber: #a05a00;
+  --s-amber-soft: #fdf4e4;
+  --s-red: #b42318;
+  --s-red-soft: #fdecea;
+
+  --e-1: 0 1px 2px rgba(15, 26, 20, 0.04);
+  --e-2: 0 4px 12px -6px rgba(15, 26, 20, 0.14), 0 2px 4px -2px rgba(15, 26, 20, 0.08);
+  --e-3: 0 18px 44px -22px rgba(15, 26, 20, 0.34), 0 6px 16px -10px rgba(15, 26, 20, 0.16);
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --r-1: 10px;
+  --r-2: 14px;
+  --r-3: 18px;
+  --ease: cubic-bezier(0.34, 1.4, 0.5, 1);
+
+  --s-font: 'Segoe UI Variable Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --s-mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--s-font);
+  color: var(--s-ink);
+  background: var(--s-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font-family: inherit; }

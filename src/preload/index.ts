@@ -46,11 +46,12 @@ const api = {
 
   aiTest: (): Promise<{ ok: boolean; detail: string }> => ipcRenderer.invoke(IPC.aiTest),
   aiKeySet: (key: string): Promise<{ ok: boolean; hasKey: boolean }> => ipcRenderer.invoke(IPC.aiKeySet, key),
+  wecomTest: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke(IPC.wecomTest),
+  wecomSet: (url: string): Promise<{ ok: boolean; hasWebhook: boolean; hint: string }> =>
+    ipcRenderer.invoke(IPC.wecomSet, url),
 
-  setMode: (mode: 'simple' | 'dev'): Promise<Settings> => ipcRenderer.invoke(IPC.setMode, mode),
   quit: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.quit),
-  chromeReady: (mode: 'simple' | 'dev'): Promise<{ ok: boolean }> =>
-    ipcRenderer.invoke(IPC.chromeReady, mode),
+  chromeReady: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.chromeReady),
   minimize: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.winMinimize),
   toggleMaximize: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.winToggleMax),
   closeWindow: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.winClose),

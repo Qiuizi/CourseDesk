@@ -262,13 +262,34 @@ export interface BehaviorSettings {
   notifyWhenHidden: boolean;
 }
 
+export interface NotifySettings {
+  /** 总开关：关掉后所有系统通知都不弹 */
+  system: boolean;
+  /** 是否带声音 */
+  sound: boolean;
+  /** 勿扰时段：enabled 时在 [from, to) 之间静音（跨零点自动处理） */
+  quietHours: { enabled: boolean; from: number; to: number };
+  /** 只推送达到该优先级的通知：'all' | 'important'（仅 warn/error） */
+  minLevel: 'all' | 'important';
+  /** 手机推送（企业微信群机器人）。webhook 存加密存储，不回传渲染进程 */
+  wecom: {
+    enabled: boolean;
+    /** 只推哪些：签到 / 开课 / 全部 */
+    pushOn: 'signin' | 'lesson' | 'all';
+    /** 是否已配置 webhook（真实地址存在加密 secrets 里） */
+    hasWebhook?: boolean;
+    /** 末尾掩码片段，供设置页回显「已配置 ...abc」 */
+    webhookHint?: string;
+  };
+}
+
 export interface Settings {
   yuketang: YuketangSettings;
   chaoxing: ChaoxingSettings;
   ai: AiSettings;
-  notify: { system: boolean; sound: boolean };
-  /** simple = 普通模式（简洁浅色），dev = 开发者模式（控制室深色） */
-  ui: { accent: 'lime' | 'amber' | 'cyan'; density: 'comfortable' | 'compact'; mode: 'simple' | 'dev' };
+  notify: NotifySettings;
+  /** 界面偏好：仅一套浅色界面（保留字段以兼容旧 state.json，不驱动任何逻辑） */
+  ui: { accent: 'lime' | 'amber' | 'cyan'; density: 'comfortable' | 'compact' };
   /** 接口变更检测 */
   drift: { enabled: boolean; intervalHours: number; notify: boolean };
   /** 关闭 / 自启 / 后台通知 */
@@ -285,6 +306,8 @@ export interface MonitorState {
   lastPollAt?: number;
   lastPollOk?: boolean;
   lastError?: string;
+  /** 连续失败次数；>=2 时面板据此转红，成功一次清零 */
+  consecutiveFailures?: number;
   pollCount: number;
   /** 接口结构签名，用于平台改版漂移检测 */
   signature?: string;

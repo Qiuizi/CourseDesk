@@ -20,7 +20,6 @@ export interface IpcContext {
   version: string;
   updater: UpdaterHandle | null;
   onSettingsApplied: (settings: Settings) => void;
-  onModeChanged: (mode: Settings['ui']['mode']) => void;
 }
 
 export function registerIpc(ctx: IpcContext): void {
@@ -49,13 +48,8 @@ export function registerIpc(ctx: IpcContext): void {
     ctx.onSettingsApplied(next);
     return next;
   });
-  handle(IPC.setMode, (mode: Settings['ui']['mode']) => engine.setMode(mode));
 
-  // 渲染层把新界面画好之后，再换原生标题栏色块，避免切换瞬间闪一下
-  handle(IPC.chromeReady, (mode: Settings['ui']['mode']) => {
-    ctx.onModeChanged(mode);
-    return { ok: true };
-  });
+  handle(IPC.chromeReady, () => ({ ok: true }));
 
   ipcMain.handle(IPC.winMinimize, (event) => {
     BrowserWindow.fromWebContents(event.sender)?.minimize();
@@ -132,6 +126,9 @@ export function registerIpc(ctx: IpcContext): void {
     engine.setAiKey(key);
     return { ok: true, hasKey: Boolean(key.trim()) };
   });
+
+  handle(IPC.wecomSet, (url: string) => engine.setWecomWebhook(url));
+  handle(IPC.wecomTest, () => engine.testWecom());
 
   handle(IPC.driftCheck, () => engine.runDrift(true));
   handle(IPC.driftAccept, (probeId?: string) => engine.acceptDrift(probeId));

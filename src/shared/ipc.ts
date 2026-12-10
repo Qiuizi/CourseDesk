@@ -31,10 +31,11 @@ export const IPC = {
   monitorToggle: 'monitor:toggle',
   aiTest: 'ai:test',
   aiKeySet: 'ai:key-set',
+  wecomTest: 'wecom:test',
+  wecomSet: 'wecom:set',
   driftCheck: 'drift:check',
   driftAccept: 'drift:accept',
 
-  setMode: 'app:set-mode',
   quit: 'app:quit',
   chromeReady: 'app:chrome-ready',
   winMinimize: 'win:minimize',

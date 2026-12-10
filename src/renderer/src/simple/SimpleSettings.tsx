@@ -5,7 +5,6 @@ import { ago, hhmm } from '../lib/format';
 import { CHECKIN_HOSTS, CHECKIN_SOURCES } from '../lib/options';
 import { FARM_SPEED_OPTIONS, clampFarmSpeed, clampTickSec } from '../lib/video';
 import { SBadge, SBtn, SCard, SDot, SEmpty, SField, SInput, SMeter, SRow, SSelect, SToggle } from './ui';
-import { switchMode } from '../lib/mode';
 
 const UPDATE_LABEL: Record<string, string> = {
   idle: '未检查',
@@ -22,6 +21,7 @@ export function SimpleSettings({ snap, call }: PageProps): ReactNode {
   const s = snap.settings;
   const now = useTick(2000);
   const [apiKey, setApiKey] = useState('');
+  const [wecomUrl, setWecomUrl] = useState('');
   const [note, setNote] = useState('');
   const patch = (p: Parameters<Window['coursedesk']['updateSettings']>[0]): void => {
     void call((api) => api.updateSettings(p));
@@ -389,6 +389,41 @@ export function SimpleSettings({ snap, call }: PageProps): ReactNode {
               hint="开课、签到、接口变化"
             />
             <SToggle checked={s.notify.sound} onChange={(v) => patch({ notify: { ...s.notify, sound: v } })} label="通知声音" />
+            <SRow
+              title="只推送重要通知"
+              sub="开启后仅开课、签到、接口变化等关键事件会提醒，忽略一般动态"
+              trailing={
+                <SToggle
+                  checked={s.notify.minLevel === 'important'}
+                  onChange={(v) => patch({ notify: { ...s.notify, minLevel: v ? 'important' : 'all' } })}
+                  label=""
+                />
+              }
+            />
+            <SToggle
+              checked={s.notify.quietHours.enabled}
+              onChange={(v) => patch({ notify: { ...s.notify, quietHours: { ...s.notify.quietHours, enabled: v } } })}
+              label="勿扰时段"
+              hint="时段内静音普通提醒（关键的开课 / 签到仍会推送）"
+            />
+            {s.notify.quietHours.enabled && (
+              <div className="s-quiet">
+                <SField label="从">
+                  <SSelect
+                    value={String(s.notify.quietHours.from)}
+                    onChange={(v) => patch({ notify: { ...s.notify, quietHours: { ...s.notify.quietHours, from: Number(v) } } })}
+                    options={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))}
+                  />
+                </SField>
+                <SField label="到">
+                  <SSelect
+                    value={String(s.notify.quietHours.to)}
+                    onChange={(v) => patch({ notify: { ...s.notify, quietHours: { ...s.notify.quietHours, to: Number(v) } } })}
+                    options={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))}
+                  />
+                </SField>
+              </div>
+            )}
             <SToggle
               checked={s.behavior.notifyWhenHidden}
               onChange={(v) => patch({ behavior: { ...s.behavior, notifyWhenHidden: v } })}
@@ -419,16 +454,6 @@ export function SimpleSettings({ snap, call }: PageProps): ReactNode {
                 发一条测试通知
               </SBtn>
             </div>
-            <SField label="界面模式">
-              <SSelect
-                value={s.ui.mode}
-                onChange={(v) => switchMode(v as 'simple' | 'dev')}
-                options={[
-                  { value: 'simple', label: '普通模式（简洁）' },
-                  { value: 'dev', label: '开发者模式（控制台）' },
-                ]}
-              />
-            </SField>
             <div style={{ marginTop: 10 }}>
               <SBtn
                 size="sm"
@@ -439,6 +464,66 @@ export function SimpleSettings({ snap, call }: PageProps): ReactNode {
                 }}
               >
                 清除两个平台的登录状态
+              </SBtn>
+            </div>
+          </SCard>
+
+          <SCard title="手机推送" hint="可选 · 推到企业微信群，人在外面也不错过签到">
+            <SToggle
+              checked={s.notify.wecom.enabled}
+              onChange={(v) => patch({ notify: { ...s.notify, wecom: { ...s.notify.wecom, enabled: v } } })}
+              label="启用手机推送"
+              hint="通过企业微信群机器人把签到 / 开课提醒发到手机（默认关）"
+            />
+            <SField
+              label="Webhook 地址"
+              hint={s.notify.wecom.hasWebhook ? `已配置 ${s.notify.wecom.webhookHint ?? ''}（加密存储）` : '企业微信群 → 添加机器人 → 复制 Webhook 地址'}
+            >
+              <SInput
+                value={wecomUrl}
+                onCommit={setWecomUrl}
+                placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…"
+              />
+            </SField>
+            <SRow
+              title="推送内容"
+              sub="选择哪些事件发到手机"
+              trailing={
+                <SSelect
+                  value={s.notify.wecom.pushOn}
+                  onChange={(v) => patch({ notify: { ...s.notify, wecom: { ...s.notify.wecom, pushOn: v as 'signin' | 'lesson' | 'all' } } })}
+                  options={[
+                    { value: 'signin', label: '仅签到' },
+                    { value: 'lesson', label: '仅开课' },
+                    { value: 'all', label: '全部' },
+                  ]}
+                />
+              }
+            />
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <SBtn
+                size="sm"
+                variant="primary"
+                disabled={!wecomUrl}
+                onClick={async () => {
+                  const r = await call((api) => api.wecomSet(wecomUrl));
+                  if (r?.ok) {
+                    setWecomUrl('');
+                    setNote('Webhook 已保存（加密存储）');
+                  }
+                }}
+              >
+                保存 Webhook
+              </SBtn>
+              <SBtn
+                size="sm"
+                variant="ghost"
+                onClick={async () => {
+                  const r = await call((api) => api.wecomTest());
+                  setNote(r ? (r.ok ? '已推送到手机，请查看企业微信' : `失败：${r.message}`) : '失败');
+                }}
+              >
+                发送测试
               </SBtn>
             </div>
           </SCard>

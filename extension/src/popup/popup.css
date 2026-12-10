@@ -1,0 +1,39 @@
+@import '../shared/components.css';
+
+body { width: 360px; background: var(--s-bg); }
+
+.app { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+/* 顶栏 */
+.top { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; }
+.brand { display: inline-flex; align-items: center; gap: 7px; }
+.brand__mark {
+  width: 14px; height: 14px; border-radius: 4px;
+  background: linear-gradient(140deg, var(--s-accent-2), var(--s-accent));
+  box-shadow: 0 0 0 3px rgba(11, 110, 79, 0.1);
+}
+.brand__name { font-weight: 680; font-size: 13.5px; letter-spacing: -0.01em; }
+#islandHost { margin: 0 auto; }
+.iconbtn {
+  border: none; background: transparent; color: var(--s-dim); cursor: pointer;
+  width: 28px; height: 28px; border-radius: 8px; font-size: 15px; line-height: 1;
+  transition: background 0.16s var(--ease);
+}
+.iconbtn:hover { background: #e7eae4; color: var(--s-ink-2); }
+
+/* 卡片头 */
+.card__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.minibtn {
+  border: none; background: transparent; color: var(--s-accent); font-size: 11.5px;
+  font-weight: 560; cursor: pointer; padding: 2px 4px; border-radius: 6px;
+}
+.minibtn:hover { background: var(--s-accent-soft); }
+
+/* 页脚 */
+.foot {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 4px 0; font-size: 10.5px; color: var(--s-dim-2);
+}
+.foot a { color: var(--s-dim-2); text-decoration: none; }
+.foot a:hover { color: var(--s-accent); }
+.mono { font-family: var(--s-mono); }

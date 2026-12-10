@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "CourseDesk · 课程工作台",
+  "version": "1.2.0",
+  "description": "雨课堂 × 学习通：签到、随堂题、作业与在课状态收进一个面板；接口变了自己提醒。数据只存在本地。",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage", "alarms", "notifications", "scripting", "tabs"],
+  "host_permissions": [
+    "*://*.yuketang.cn/*",
+    "*://*.chaoxing.com/*",
+    "*://mooc1.chaoxing.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "CourseDesk",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.yuketang.cn/*"],
+      "js": ["src/content/yuketang.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.chaoxing.com/*", "*://mooc1.chaoxing.com/*"],
+      "js": ["src/content/chaoxing.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

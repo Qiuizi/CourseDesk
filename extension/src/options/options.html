@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CourseDesk · 设置</title>
+    <link rel="stylesheet" href="../shared/components.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <span class="brand">
+          <span class="brand__mark" aria-hidden></span>
+          <span class="brand__name">CourseDesk · 设置</span>
+        </span>
+        <span class="mono ver">插件版 v1.2.0</span>
+      </header>
+
+      <section class="card">
+        <h2 class="card__title">监控</h2>
+        <p class="card__hint">插件读取你已登录页面上的信息，数据只存在本机浏览器里。</p>
+        <label class="field">
+          <span>轮询间隔</span>
+          <select id="pollMinutes">
+            <option value="1">1 分钟</option>
+            <option value="2">2 分钟</option>
+            <option value="5">5 分钟</option>
+          </select>
+        </label>
+        <label class="field field--row">
+          <span>检测到新签到时发系统通知</span>
+          <input type="checkbox" id="notifOn" />
+        </label>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">连接状态</h2>
+        <p class="card__hint">插件需要一个已登录的平台标签页处于打开状态，才能读到数据。</p>
+        <div id="statusRows"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">接口变更</h2>
+        <p class="card__hint">如果平台前端结构改了，字段数会变，这里会标出来（只提示，不自动改）。</p>
+        <div id="driftRows"></div>
+      </section>
+
+      <footer class="foot mono">与桌面版共用同一套设计语言 · 数据不出本机</footer>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

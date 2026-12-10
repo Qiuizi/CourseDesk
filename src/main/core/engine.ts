@@ -5,6 +5,7 @@
  */
 
 import { JsonStore } from './log';
+import { app } from 'electron';
 import { dedupeEvents, deepMerge } from './pure';
 import { VideoFarmRunner, type FarmHost, type FarmProgress, type FarmResult } from './farm';
 import {
@@ -17,6 +18,7 @@ import {
 } from './state';
 import { log } from './log';
 import { notify } from './notify';
+import { sendWecom, webhookHint, type WecomKind } from './push';
 import { callAi, buildPrompt, parseAnswerArray } from './ai';
 import { decryptSecret, encryptSecret } from './net';
 import { YtClient, buildResult, str } from '../platforms/yuketang/client';
@@ -40,6 +42,7 @@ import type {
   Settings,
   UpdateState,
   SignRecord,
+  MonitorState,
   VideoFarmItem,
 } from '@shared/types';
 
@@ -77,8 +80,8 @@ export const DEFAULT_SETTINGS: Settings = {
     courseScanLimit: 8,
   },
   ai: { enabled: false, baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', temperature: 0.2, timeoutSec: 40 },
-  notify: { system: true, sound: false },
-  ui: { accent: 'lime', density: 'comfortable', mode: 'simple' },
+  notify: { system: true, sound: false, quietHours: { enabled: false, from: 23, to: 7 }, minLevel: 'all', wecom: { enabled: false, pushOn: 'signin' } },
+  ui: { accent: 'lime', density: 'comfortable' },
   drift: { enabled: true, intervalHours: 6, notify: true },
   behavior: { closeToTray: true, launchAtLogin: false, notifyWhenHidden: true },
   startMinimized: false,
@@ -117,11 +120,15 @@ export class Engine {
   private pushTimer: NodeJS.Timeout | null = null;
   private sock: YtLessonSocket | null = null;
   private aiKey = '';
+  private wecomWebhook = '';
   private driftTimer: NodeJS.Timeout | null = null;
   private driftPaths = new Map<string, string[]>();
   private seenLessons = new Set<string>();
   private seenActives = new Set<string>();
   private notifyThrottle = new Map<string, number>();
+  /** 记录哪些平台此前告过警，恢复时补一条提示、避免重复 */
+  private pollRecovered = new Set<'yuketang' | 'chaoxing'>();
+  private snapDirty = false;
   private stopped = false;
   /** 刷课：断点表 + 队列状态机（计时器/会话在 VideoFarmRunner 里） */
   private farmSaved: Record<string, FarmProgress> = {};
@@ -209,6 +216,9 @@ export class Engine {
     this.snap.settings = deepMerge(structuredClone(DEFAULT_SETTINGS), persisted.settings ?? {});
     this.aiKey = decryptSecret(persisted.secrets.aiKey);
     this.snap.settings.ai.hasKey = Boolean(this.aiKey);
+    this.wecomWebhook = decryptSecret(persisted.secrets.wecomWebhook);
+    this.snap.settings.notify.wecom.hasWebhook = Boolean(this.wecomWebhook);
+    this.snap.settings.notify.wecom.webhookHint = this.wecomWebhook ? webhookHint(this.wecomWebhook) : '';
     this.snap.events = dedupeEvents(Array.isArray(persisted.events) ? persisted.events : []);
     this.snap.drift.enabled = this.snap.settings.drift.enabled;
     this.snap.drift.intervalHours = this.snap.settings.drift.intervalHours;
@@ -250,8 +260,8 @@ export class Engine {
       detail: `版本 ${version} · 配置目录已就绪`,
     });
 
-    // 截图/自检用的演示数据：只读本地，不发任何请求
-    if (process.env['COURSEDESK_DEMO'] === '1') {
+    // 截图/自检用的演示数据：只读本地，不发任何请求（打包后禁用）
+    if (!app.isPackaged && process.env['COURSEDESK_DEMO'] === '1') {
       this.seedDemo();
       this.pushSoon();
       return;
@@ -259,7 +269,7 @@ export class Engine {
 
     void this.probeAll(false);
     this.startMonitors();
-    const driftNow = process.env['COURSEDESK_DRIFT_NOW'];
+    const driftNow = app.isPackaged ? undefined : process.env['COURSEDESK_DRIFT_NOW'];
     this.scheduleDrift(driftNow ? 1500 : 25_000);
     this.pushSoon();
   }
@@ -580,15 +590,6 @@ export class Engine {
     this.pushSoon();
   }
 
-  /** 切换普通 / 开发者界面：原子更新，避免渲染层拼一个可能过期的对象 */
-  setMode(mode: Settings['ui']['mode']): Settings {
-    this.snap.settings.ui = { ...this.snap.settings.ui, mode };
-    this.pushSoon();
-    void this.persist();
-    log.info('engine', `界面模式切换为 ${mode}`);
-    return this.snap.settings;
-  }
-
   async shutdown(): Promise<void> {
     this.stopped = true;
     this.stopMonitors();
@@ -607,7 +608,7 @@ export class Engine {
   async persist(): Promise<void> {
     this.store.update((d) => {
       d.settings = this.snap.settings;
-      d.secrets = { ...d.secrets, aiKey: encryptSecret(this.aiKey) };
+      d.secrets = { ...d.secrets, aiKey: encryptSecret(this.aiKey), wecomWebhook: encryptSecret(this.wecomWebhook) };
       d.events = this.snap.events.slice(-200);
       d.cache = {
         ...d.cache,
@@ -638,12 +639,21 @@ export class Engine {
     return this.snap;
   }
 
+  // 脏标记 + 合并广播：一连串 emit/状态变更合并成 1 次 push，且内容没变就不广播。
   private pushSoon(): void {
+    this.snapDirty = true;
     if (this.pushTimer) return;
     this.pushTimer = setTimeout(() => {
       this.pushTimer = null;
+      if (!this.snapDirty) return;
+      this.snapDirty = false;
       this.broadcast(this.snap);
     }, 200);
+  }
+
+  /** 强制下一次 pushSoon 必定广播（例如状态里不可序列化比较的部分变了） */
+  markDirty(): void {
+    this.snapDirty = true;
   }
 
   emit(input: {
@@ -675,13 +685,59 @@ export class Engine {
     return evt;
   }
 
-  private throttledNotify(key: string, title: string, body: string, cooldownMs = 60_000): void {
-    if (!this.snap.settings.notify.system) return;
+  private inQuietHours(d = new Date()): boolean {
+    const q = this.snap.settings.notify.quietHours;
+    if (!q?.enabled) return false;
+    const h = d.getHours();
+    // 跨零点：from > to 时，命中 [from, 24) ∪ [0, to)
+    return q.from <= q.to ? h >= q.from && h < q.to : h >= q.from || h < q.to;
+  }
+
+  private throttledNotify(
+    key: string,
+    title: string,
+    body: string,
+    cooldownMs = 60_000,
+    level: 'info' | 'warn' | 'error' = 'info',
+  ): void {
+    const cfg = this.snap.settings.notify;
+    if (!cfg.system) return;
+    // 优先级过滤：只推送重要通知时，跳过 info
+    if (cfg.minLevel === 'important' && level === 'info') return;
+    // 勿扰时段：warn/error 仍然放行，避免错过签到等关键事件
+    if (level === 'info' && this.inQuietHours()) return;
     const now = Date.now();
     const last = this.notifyThrottle.get(key) ?? 0;
     if (now - last < cooldownMs) return;
     this.notifyThrottle.set(key, now);
-    notify({ title, body, silent: !this.snap.settings.notify.sound });
+    notify({
+      title,
+      body,
+      silent: !cfg.sound,
+      urgency: level === 'error' ? 'critical' : 'normal',
+    });
+    // 手机推送（企业微信）：和桌面通知共用去重闸门，避免重复
+    this.pushToPhone(key, title, body);
+  }
+
+  /** 按 key 前缀判定推送类型，再按 wecom.pushOn 过滤后发到手机 */
+  private pushToPhone(key: string, title: string, body: string): void {
+    const wecom = this.snap.settings.notify.wecom;
+    if (!wecom?.enabled || !this.wecomWebhook) return;
+    const kind: WecomKind = key.startsWith('cx-sign')
+      ? 'signin'
+      : key.startsWith('cx-active')
+        ? 'signin'
+        : key.startsWith('yt-lesson')
+          ? 'lesson'
+          : key === 'drift'
+            ? 'drift'
+            : 'test';
+    const want = wecom.pushOn;
+    if (want === 'signin' && kind !== 'signin') return;
+    if (want === 'lesson' && kind !== 'lesson') return;
+    // pushOn='all' 全推
+    void sendWecom(this.wecomWebhook, { title, body, kind }).catch(() => {});
   }
 
   private setBusy(key: string, value: boolean): void {
@@ -721,8 +777,7 @@ export class Engine {
     return this.snap.settings;
   }
 
-  setAiKey(key: string): void {
-    this.aiKey = key.trim();
+  setAiKey(key: string): void {    this.aiKey = key.trim();
     this.snap.settings.ai.hasKey = Boolean(this.aiKey);
     this.snap.settings.ai.enabled = Boolean(this.aiKey) && this.snap.settings.ai.enabled !== false;
     void this.persist();
@@ -749,6 +804,41 @@ export class Engine {
       detail: res.ok ? `${res.latencyMs}ms · ${res.text.slice(0, 40)}` : res.error,
     });
     return { ok: res.ok, detail: res.ok ? `${res.latencyMs}ms` : (res.error ?? '失败') };
+  }
+
+  setWecomWebhook(url: string): { ok: boolean; hasWebhook: boolean; hint: string } {
+    const clean = url.trim();
+    this.wecomWebhook = clean;
+    const has = Boolean(clean);
+    this.snap.settings.notify.wecom.hasWebhook = has;
+    this.snap.settings.notify.wecom.webhookHint = has ? webhookHint(clean) : '';
+    if (has) this.snap.settings.notify.wecom.enabled = true;
+    void this.persist();
+    this.emit({
+      platform: 'yuketang',
+      kind: 'system',
+      level: has ? 'success' : 'info',
+      title: has ? '企业微信推送已保存（加密存储）' : '企业微信推送已清除',
+    });
+    this.pushSoon();
+    return { ok: true, hasWebhook: has, hint: this.snap.settings.notify.wecom.webhookHint ?? '' };
+  }
+
+  async testWecom(): Promise<{ ok: boolean; message: string }> {
+    if (!this.wecomWebhook) return { ok: false, message: '未配置 webhook 地址' };
+    const res = await sendWecom(this.wecomWebhook, {
+      title: 'CourseDesk 手机推送测试',
+      body: '看到这条，说明签到 / 开课提醒已经能推到你手机了。默认只推重要事件，可在设置里调整。',
+      kind: 'test',
+    });
+    this.emit({
+      platform: 'yuketang',
+      kind: 'system',
+      level: res.ok ? 'success' : 'error',
+      title: res.ok ? '企业微信推送可以用了' : '企业微信推送失败',
+      detail: res.message,
+    });
+    return res;
   }
 
   /* ---------------------------------------------------------------- 登录态 */
@@ -927,6 +1017,7 @@ export class Engine {
           m.lastPollAt = Date.now();
           m.lastPollOk = false;
           m.lastError = '未登录';
+          m.consecutiveFailures = (m.consecutiveFailures ?? 0) + 1;
           this.pushSoon();
           return;
         }
@@ -935,6 +1026,7 @@ export class Engine {
       m.lastPollAt = Date.now();
       m.lastPollOk = true;
       m.lastError = undefined;
+      this.notePollOk('yuketang', m);
       m.signature = `onLesson:${items.length}`;
       this.snap.yuketang.onLesson = items;
       this.snap.yuketang.auth.checkedAt = Date.now();
@@ -954,6 +1046,8 @@ export class Engine {
           `yt-lesson-${item.lessonId}`,
           '雨课堂开课',
           `${item.courseName} 正在上课，点此进入课堂`,
+          60_000,
+          'warn',
         );
         if (this.snap.settings.yuketang.autoEnterClass) {
           void this.enterLesson(item.lessonId, item.classroomId, item.courseName);
@@ -964,6 +1058,8 @@ export class Engine {
       m.lastError = String(err);
       m.lastPollOk = false;
       m.lastPollAt = Date.now();
+      m.consecutiveFailures = (m.consecutiveFailures ?? 0) + 1;
+      this.notePollFail('yuketang', m, m.lastError);
     }
     this.pushSoon();
   }
@@ -978,6 +1074,7 @@ export class Engine {
           m.lastPollAt = Date.now();
           m.lastPollOk = false;
           m.lastError = '未登录';
+          m.consecutiveFailures = (m.consecutiveFailures ?? 0) + 1;
           this.pushSoon();
           return;
         }
@@ -994,6 +1091,7 @@ export class Engine {
       m.lastPollAt = Date.now();
       m.lastPollOk = true;
       m.lastError = undefined;
+      m.consecutiveFailures = 0;
       m.signature = `actives:${actives.length}`;
 
       for (const active of actives) {
@@ -1010,7 +1108,7 @@ export class Engine {
           data: { activeId: active.id, activeType: active.activeType },
         });
         if (this.snap.settings.chaoxing.notifyOnNewActive) {
-          this.throttledNotify(`cx-active-${active.id}`, '学习通签到', `${active.courseName}：${active.title}`);
+          this.throttledNotify(`cx-active-${active.id}`, '学习通签到', `${active.courseName}：${active.title}`, 60_000, 'warn');
         }
         if (this.snap.settings.chaoxing.autoSign) {
           void this.signActive(active.id, true);
@@ -1018,12 +1116,44 @@ export class Engine {
       }
       // 清理已结束的 active 记录，保证同一天多次签到能再次触发
       if (!actives.some(isSignActive)) this.seenActives.clear();
+      this.notePollOk('chaoxing', m);
     } catch (err) {
       m.lastError = String(err);
       m.lastPollOk = false;
       m.lastPollAt = Date.now();
+      m.consecutiveFailures = (m.consecutiveFailures ?? 0) + 1;
+      this.notePollFail('chaoxing', m, m.lastError);
     }
     this.pushSoon();
+  }
+
+  /**
+   * 轮询结果收敛：连续失败到阈值时主动发一次通知（去重 10 分钟），
+   * 恢复成功时若之前告过警，则补一条「已恢复」。避免只在顶栏静默变红、用户不看就不知道掉线。
+   */
+  private notePollFail(platform: 'yuketang' | 'chaoxing', m: MonitorState, reason?: string): void {
+    const label = platform === 'yuketang' ? '雨课堂' : '学习通';
+    const fails = m.consecutiveFailures ?? 0;
+    if (fails === 3) {
+      this.throttledNotify(
+        `poll-fail-${platform}`,
+        `${label}连接不稳`,
+        `${label}连续 3 次拉取失败，可能掉线${reason ? `（${reason.slice(0, 40)}）` : ''}，点开看看`,
+        10 * 60_000,
+        'error',
+      );
+    }
+  }
+
+  private notePollOk(platform: 'yuketang' | 'chaoxing', m: MonitorState): void {
+    const hadFailed = (m.consecutiveFailures ?? 0) >= 3;
+    m.consecutiveFailures = 0;
+    m.lastPollOk = true;
+    if (hadFailed && !this.pollRecovered.has(platform)) {
+      this.pollRecovered.add(platform);
+      const label = platform === 'yuketang' ? '雨课堂' : '学习通';
+      this.throttledNotify(`poll-ok-${platform}`, `${label}已恢复`, `${label}连接恢复正常，监控继续`, 5 * 60_000, 'info');
+    }
   }
 
   /* ---------------------------------------------------------------- 雨课堂动作 */
@@ -1488,6 +1618,7 @@ export class Engine {
             '平台接口可能已更新',
             `${changed.map((r) => r.label).join('、')} 的结构与基线不一致，点开「协议检测」查看`,
             30 * 60_000,
+            'warn',
           );
         }
       } else if (manual) {

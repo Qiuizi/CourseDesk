@@ -20,9 +20,12 @@ const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 /** electron-updater 的报错带整段堆栈，界面里只留一句人话 */
 function humanize(raw: string): string {
+  if (/ENOENT/i.test(raw) && /app-update\.yml/i.test(raw)) return '当前是免安装/开发构建，没有自动更新配置，请用安装版或到 Releases 手动下载';
   if (/404/.test(raw) && /latest\.yml/i.test(raw)) return '这次发布缺少 latest.yml，暂时无法检查更新';
   if (/ENOTFOUND|ECONN|ETIMEDOUT|net::/i.test(raw)) return '网络不可达，稍后再试';
   if (/sha512|checksum/i.test(raw)) return '安装包校验失败，请重新下载';
+  // 兜底：绝不把本地绝对路径或原始堆栈直接甩给用户
+  if (/ENOENT|EPERM|EACCES/i.test(raw) || /\\\\|wsl\.localhost|[A-Za-z]:\\/i.test(raw)) return '检查更新失败，稍后再试';
   const line = raw.split('\n')[0].replace(/^Error:\s*/, '');
   return line.length > 140 ? `${line.slice(0, 140)}…` : line;
 }
@@ -93,8 +96,9 @@ export function startUpdater(
     } catch (err) {
       const message = String((err as Error)?.message ?? err);
       log.warn('update', 'checkForUpdates 抛错', message);
-      report({ status: 'error', message });
-      return { status: 'error', message };
+      const friendly = humanize(message);
+      report({ status: 'error', message: friendly });
+      return { status: 'error', message: friendly };
     }
     return { status: 'checking' };
   };

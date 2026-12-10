@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-/** 普通模式的浅色原语：与开发者模式（控制室深色）完全隔离，不共用 class */
+/** 浅色基础 UI 原语，作用域限定在 .s-app 下，不污染全局 */
 
 type Tone = 'idle' | 'ok' | 'warn' | 'err' | 'info';
 
