@@ -19,6 +19,7 @@
 
 <p>
   <a href="https://qiuizi.github.io/CourseDesk/">在线介绍页</a> ·
+  <a href="https://github.com/Qiuizi/CourseDesk-plug">浏览器插件版</a> ·
   <a href="#下载与安装">下载</a> ·
   <a href="#界面">界面</a> ·
   <a href="docs/协议依据.md">协议依据</a> ·
