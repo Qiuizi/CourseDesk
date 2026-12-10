@@ -19,7 +19,7 @@
 
 <p>
   <a href="https://qiuizi.github.io/CourseDesk/">在线介绍页</a> ·
-  <a href="https://github.com/Qiuizi/CourseDesk-plug">浏览器插件版</a> ·
+  <a href="#浏览器插件版v12-新增">浏览器插件版</a> ·
   <a href="#下载与安装">下载</a> ·
   <a href="#界面">界面</a> ·
   <a href="docs/协议依据.md">协议依据</a> ·
@@ -131,7 +131,7 @@ AI 建议用虚线高亮并带 `AI` 标；主观题只出解析，永远不自�
 | `CourseDesk-1.2.0-portable.exe` | 105 MB | 便携版，双击即用，不写注册表；拷走 exe 就能换机器 |
 | `win-unpacked/`（可选） | 约 315 MB | 免安装目录，直接跑 `CourseDesk.exe` |
 
-浏览器插件版不走安装包：下载 `extension/` 目录，在 `chrome://extensions` 开发者模式下「加载已解压的扩展程序」即可。
+浏览器插件版不走安装包：下载发版里的 `CourseDesk-plug-1.2.0.zip` 解压，或直接取本仓库 `extension/` 目录，在 `chrome://extensions` 开发者模式下「加载已解压的扩展程序」即可。
 
 未配置代码签名证书，首次运行 SmartScreen 会提示"更多信息 → 仍要运行"。
 

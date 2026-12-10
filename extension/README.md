@@ -57,6 +57,10 @@ content script 每次采集回报 `fieldCount`（结果对象的字段数）。b
 2. 「加载已解压的扩展程序」→ 选择本 `extension/` 目录。
 3. 登录并打开雨课堂或学习通任意页面，插件角标与弹窗即开始显示数据。
 
+> 也可以直接下载发版里的 `CourseDesk-plug-1.2.0.zip`（[Releases](https://github.com/Qiuizi/CourseDesk/releases) 页面），解压后按上面第 2 步加载。
+
+历史协议 / 排障资料（从旧独立仓库归档）见 [`reference/`](reference/)。
+
 ## 已知边界
 
 - 采集依赖平台前端的 DOM 结构；平台大改版时需要按 `content/*.js` 里的选择器微调（这正是漂移检测存在的意义）。
