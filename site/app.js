@@ -29,6 +29,11 @@
       flag: '桌面版',
       caption: '接口变更提醒放在最上面：每个探测项的字段数、基线与「立即检测」。',
     },
+    onboarding: {
+      title: 'CourseDesk — 首次引导',
+      flag: '桌面版',
+      caption: '第一次打开且还没登录时，三步浮层带你走完：认识窗口 → 登录雨课堂 → 登录学习通并开通知。可跳过，之后不再打扰。',
+    },
   };
 
   const tabs = Array.from(document.querySelectorAll('.tab[data-shot]'));
