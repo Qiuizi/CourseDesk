@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号按语义化。
 
+## [1.2.1] — 2026-12
+
+修 issue #3 的两条反馈：手机推送在微信端看不到；上课后内嵌窗口关不掉。
+
+### 修复
+- **手机推送：新增「推送格式」选项，默认纯文本**。企业微信群机器人的 `markdown` 只在企业微信客户端里显示，微信端（微信插件）看不到。默认改用 `text` 纯文本（两端可见），设置页「手机推送 → 推送格式」可切回 `markdown`（`notify.wecom.format`）。payload 组装抽到 `src/main/core/pure.ts` 的 `buildWecomPayload`。
+- **内嵌浏览器窗口关不掉 / 只能强杀进程**：课堂页挂了 `beforeunload`，Electron 触发 `will-prevent-unload` 后弹原生确认框并拒绝销毁窗口。现在 `openBrowserWindow` 里 `will-prevent-unload` 一律 `preventDefault()` 放行关闭；`closed` 回调里改用提前捕获的 `session` 与 `did-navigate` 记住的 `lastUrl` 回报（原代码在窗口销毁后还去读 `win.webContents.getURL()`，会抛 `Object has been destroyed`，`resolve` 永不调用）。
+
 ## [1.2.0] — 2026-12
 
 「一个产品，两种形态」：新增浏览器插件版，桌面版精修，默认发布改为安装包，全面面向 C 端。

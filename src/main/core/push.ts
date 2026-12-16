@@ -1,5 +1,6 @@
 import { request } from './net';
 import { log } from './log';
+import { buildWecomPayload, type WecomPushFormat, type WecomPushKind } from './pure';
 
 /**
  * 手机推送：企业微信群机器人 webhook。
@@ -12,16 +13,23 @@ import { log } from './log';
  *   POST https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=KEY
  *   body: { msgtype: 'markdown', markdown: { content } }
  *   body: { msgtype: 'text',     text:     { content, mentioned_list } }
+ *
+ * 推送格式（notify.wecom.format）：
+ *   - 'markdown' 只在企业微信客户端里能好好显示；微信端（微信插件）看不了。
+ *   - 'text' 纯文本，企业微信 / 微信 两端都能看 —— 默认用它。
  */
 
-export type WecomKind = 'signin' | 'lesson' | 'drift' | 'test';
+export type WecomKind = WecomPushKind;
+export type WecomFormat = WecomPushFormat;
 
 export interface WecomMessage {
   title: string;
-  /** markdown 正文（支持 <font color="warning"> 等企业微信语法） */
+  /** 正文（markdown 时支持 <font color="warning"> 等企业微信语法） */
   body: string;
   /** 附带一条可选链接（点开回到 CourseDesk 面板；桌面端暂不带 URL，仅作占位） */
   kind: WecomKind;
+  /** 推送格式，缺省 'text'（微信端也能看） */
+  format?: WecomFormat;
 }
 
 interface WecomResp {
@@ -42,25 +50,17 @@ export function webhookHint(url: string): string {
   return key.length <= 6 ? `…${key}` : `…${key.slice(-6)}`;
 }
 
-/** 发一条 markdown 到企业微信。返回是否成功（不抛错）。 */
+/** 发一条企业微信推送。返回是否成功（不抛错）。 */
 export async function sendWecom(webhook: string, msg: WecomMessage): Promise<{ ok: boolean; message: string }> {
   if (!isWecomWebhook(webhook)) {
     return { ok: false, message: 'webhook 地址不合法（应以 https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key= 开头）' };
   }
-  const icon = msg.kind === 'signin' ? '📌' : msg.kind === 'lesson' ? '🔔' : msg.kind === 'drift' ? '⚠️' : '✅';
-  const content = [
-    `### ${icon} ${msg.title}`,
-    '',
-    msg.body,
-    '',
-    `<font color="comment">CourseDesk · 本地课程工作台</font>`,
-  ].join('\n');
 
   try {
     const res = await request(webhook.trim(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ msgtype: 'markdown', markdown: { content } }),
+      body: JSON.stringify(buildWecomPayload(msg)),
       allowError: true,
       timeoutMs: 12_000,
     });
@@ -79,10 +79,11 @@ export async function sendWecom(webhook: string, msg: WecomMessage): Promise<{ o
 }
 
 /** 设置页「发送测试消息」 */
-export async function wecomTest(webhook: string): Promise<{ ok: boolean; message: string }> {
+export async function wecomTest(webhook: string, format: WecomFormat = 'text'): Promise<{ ok: boolean; message: string }> {
   return sendWecom(webhook, {
     title: 'CourseDesk 手机推送测试',
     body: '看到这条，说明签到 / 开课提醒已经能推到你手机了。默认只推重要事件，可在设置里调整。',
     kind: 'test',
+    format,
   });
 }

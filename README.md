@@ -127,11 +127,11 @@ AI 建议用虚线高亮并带 `AI` 标；主观题只出解析，永远不自�
 
 | 文件 | 体积 | 说明 |
 |---|---|---|
-| `CourseDesk-1.2.0-setup.exe` | 116 MB | **推荐**。一键安装包，装到用户目录、自动建桌面 / 开始菜单快捷方式，支持自动更新 |
-| `CourseDesk-1.2.0-portable.exe` | 105 MB | 便携版，双击即用，不写注册表；拷走 exe 就能换机器 |
+| `CourseDesk-1.2.1-setup.exe` | 116 MB | **推荐**。一键安装包，装到用户目录、自动建桌面 / 开始菜单快捷方式，支持自动更新 |
+| `CourseDesk-1.2.1-portable.exe` | 105 MB | 便携版，双击即用，不写注册表；拷走 exe 就能换机器 |
 | `win-unpacked/`（可选） | 约 315 MB | 免安装目录，直接跑 `CourseDesk.exe` |
 
-浏览器插件版不走安装包：下载发版里的 `CourseDesk-plug-1.2.0.zip` 解压，或直接取本仓库 `extension/` 目录，在 `chrome://extensions` 开发者模式下「加载已解压的扩展程序」即可。
+浏览器插件版不走安装包：下载发版里的 `CourseDesk-plug-1.2.1.zip` 解压，或直接取本仓库 `extension/` 目录，在 `chrome://extensions` 开发者模式下「加载已解压的扩展程序」即可。
 
 未配置代码签名证书，首次运行 SmartScreen 会提示"更多信息 → 仍要运行"。
 
@@ -152,8 +152,8 @@ npm test          # 单元测试（36 项：协议纯函数 + 刷课状态机 + 
 打包：
 
 ```bash
-npm run pack       # 单文件便携版 → release/CourseDesk-1.2.0-portable.exe
-npm run pack:nsis  # 安装包     → release/CourseDesk-1.2.0-setup.exe（需在 Windows 或装了 wine 的机器上打）
+npm run pack       # 单文件便携版 → release/CourseDesk-1.2.1-portable.exe
+npm run pack:nsis  # 安装包     → release/CourseDesk-1.2.1-setup.exe（需在 Windows 或装了 wine 的机器上打）
 npm run pack:dir   # 免安装目录 → release/win-unpacked/
 ```
 

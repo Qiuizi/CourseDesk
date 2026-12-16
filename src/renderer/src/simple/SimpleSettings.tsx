@@ -500,6 +500,20 @@ export function SimpleSettings({ snap, call }: PageProps): ReactNode {
                 />
               }
             />
+            <SRow
+              title="推送格式"
+              sub="微信端看不到 markdown，要微信里也能看就选纯文本"
+              trailing={
+                <SSelect
+                  value={s.notify.wecom.format ?? 'text'}
+                  onChange={(v) => patch({ notify: { ...s.notify, wecom: { ...s.notify.wecom, format: v as 'markdown' | 'text' } } })}
+                  options={[
+                    { value: 'text', label: '纯文本（微信也能看）' },
+                    { value: 'markdown', label: 'markdown（企业微信端）' },
+                  ]}
+                />
+              }
+            />
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <SBtn
                 size="sm"

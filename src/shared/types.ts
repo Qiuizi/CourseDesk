@@ -276,6 +276,8 @@ export interface NotifySettings {
     enabled: boolean;
     /** 只推哪些：签到 / 开课 / 全部 */
     pushOn: 'signin' | 'lesson' | 'all';
+    /** 推送格式：text 微信端也能看（默认）；markdown 企业微信客户端里好看，微信端看不到 */
+    format?: 'markdown' | 'text';
     /** 是否已配置 webhook（真实地址存在加密 secrets 里） */
     hasWebhook?: boolean;
     /** 末尾掩码片段，供设置页回显「已配置 ...abc」 */

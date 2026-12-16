@@ -51,3 +51,44 @@ export function parseAnswerArray(text: string): string[] {
   if (letters?.length) return Array.from(new Set(letters));
   return cleaned ? [cleaned.split('\n')[0].trim()] : [];
 }
+
+/* ------------------------------------------------------------ 手机推送正文 */
+
+export type WecomPushKind = 'signin' | 'lesson' | 'drift' | 'test';
+export type WecomPushFormat = 'markdown' | 'text';
+
+export interface WecomPushInput {
+  title: string;
+  body: string;
+  kind: WecomPushKind;
+  format?: WecomPushFormat;
+}
+
+const WECOM_ICON: Record<WecomPushKind, string> = {
+  signin: '📌',
+  lesson: '🔔',
+  drift: '⚠️',
+  test: '✅',
+};
+
+/**
+ * 组装企业微信群机器人的请求体。
+ *
+ * 企业微信的 markdown 只在企业微信客户端里能好好显示，微信端（微信插件）看不了；
+ * text 纯文本两端都能看 —— 所以默认 text（WecomPushFormat 缺省）。
+ */
+export function buildWecomPayload(msg: WecomPushInput): Record<string, unknown> {
+  const icon = WECOM_ICON[msg.kind] ?? '✅';
+  if (msg.format === 'markdown') {
+    const content = [
+      `### ${icon} ${msg.title}`,
+      '',
+      msg.body,
+      '',
+      `<font color="comment">CourseDesk · 本地课程工作台</font>`,
+    ].join('\n');
+    return { msgtype: 'markdown', markdown: { content } };
+  }
+  const content = [`${icon} ${msg.title}`, '', msg.body, '', '—— CourseDesk · 本地课程工作台'].join('\n');
+  return { msgtype: 'text', text: { content } };
+}

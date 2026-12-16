@@ -80,7 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
     courseScanLimit: 8,
   },
   ai: { enabled: false, baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', temperature: 0.2, timeoutSec: 40 },
-  notify: { system: true, sound: false, quietHours: { enabled: false, from: 23, to: 7 }, minLevel: 'all', wecom: { enabled: false, pushOn: 'signin' } },
+  notify: { system: true, sound: false, quietHours: { enabled: false, from: 23, to: 7 }, minLevel: 'all', wecom: { enabled: false, pushOn: 'signin', format: 'text' } },
   ui: { accent: 'lime', density: 'comfortable' },
   drift: { enabled: true, intervalHours: 6, notify: true },
   behavior: { closeToTray: true, launchAtLogin: false, notifyWhenHidden: true },
@@ -737,7 +737,7 @@ export class Engine {
     if (want === 'signin' && kind !== 'signin') return;
     if (want === 'lesson' && kind !== 'lesson') return;
     // pushOn='all' 全推
-    void sendWecom(this.wecomWebhook, { title, body, kind }).catch(() => {});
+    void sendWecom(this.wecomWebhook, { title, body, kind, format: wecom.format ?? 'text' }).catch(() => {});
   }
 
   private setBusy(key: string, value: boolean): void {
@@ -830,6 +830,7 @@ export class Engine {
       title: 'CourseDesk 手机推送测试',
       body: '看到这条，说明签到 / 开课提醒已经能推到你手机了。默认只推重要事件，可在设置里调整。',
       kind: 'test',
+      format: this.snap.settings.notify.wecom.format ?? 'text',
     });
     this.emit({
       platform: 'yuketang',
